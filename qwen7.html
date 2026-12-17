@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Find My Devices</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 170'%3E%3Cpath fill='%23fff' d='M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69.08-8.14-1.07-13.32-3.47-5.197-2.36-9.973-3.54-14.34-3.54-4.58 0-9.492 1.18-14.746 3.54-5.262 2.4-9.501 3.66-12.742 3.78-4.929.21-9.842-1.96-14.746-6.52-3.13-2.73-7.045-7.41-11.735-14.04-5.032-7.08-9.169-15.29-12.41-24.65-3.471-10.11-5.211-19.9-5.211-29.378 0-10.857 2.346-20.221 7.045-28.093 3.693-6.303 8.606-11.275 14.746-14.917 6.132-3.642 12.77-5.53 19.912-5.66 3.917-.07 9.062 1.202 15.435 3.818 6.366 2.617 10.453 3.925 12.254 3.925 1.344 0 5.877-1.532 13.587-4.597 7.26-2.84 13.39-4.04 18.39-3.61 13.63 1.1 23.87 6.47 30.72 16.13-12.19 7.38-18.22 17.71-18.1 30.99.11 10.33 3.86 18.9 11.23 25.7 3.34 3.15 7.07 5.6 11.22 7.35-.9 2.61-1.85 5.1-2.85 7.48zM119.11 7.24c0 8.102-2.96 15.66-8.86 22.66-7.12 8.32-15.74 13.13-25.09 12.37-.12-.97-.19-1.99-.19-3.07 0-7.776 3.39-16.09 9.4-22.88 2.99-3.44 6.79-6.31 11.39-8.6 4.59-2.26 8.93-3.51 13.01-3.74.12 1.09.18 2.18.18 3.26h.16z'/%3E%3C/svg%3E" type="image/svg+xml">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
+html, body { height: 100%; width: 100%; overflow: hidden; background: #1a1f2e; color: #f5f5f7; }
+#topbar { position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 300; background: rgba(20,25,38,.95); backdrop-filter: blur(20px); display: flex; align-items: center; gap: 8px; padding: 0 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
+#topbar .apple { width: 16px; height: 19px; fill: #fff; }
+#topbar .brand { font-weight: 700; font-size: 16px; color: #fff; }
+#topbar .brand span { color: #34c759; font-weight: 700; }
+#topbar .notif-btn { margin-left: auto; background: transparent; border: 1px solid rgba(255,255,255,.15); color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+#topbar .notif-btn:hover { background: rgba(255,255,255,.1); }
+#topbar .notif-btn.active { background: #34c759; border-color: #34c759; }
+#map-wrap { position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 1; }
+#map { height: 100%; width: 100%; background: #1a1f2e; }
+.leaflet-control-attribution { background: transparent !important; color: rgba(255,255,255,.7) !important; font-size: 11px !important; }
+.leaflet-control-attribution a { color: rgba(255,255,255,.9) !important; }
+.leaflet-control-zoom { display: none; }
+#panel { position: fixed; top: 64px; left: 16px; z-index: 200; width: 340px; max-width: calc(100vw - 32px); max-height: calc(100% - 80px); background: #2a2f3e; border-radius: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); padding: 18px 16px; overflow-y: auto; display: none; border: 1px solid rgba(255,255,255,.06); }
+#panel.show { display: block; }
+#panel .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding: 0 4px; }
+#panel .head h3 { font-size: 22px; font-weight: 700; color: #fff; }
+#panel .head .fold { width: 22px; height: 22px; fill: #34c759; cursor: pointer; }
+.dev { display: flex; align-items: flex-start; gap: 14px; padding: 12px 8px; border-radius: 12px; cursor: pointer; transition: background .15s; }
+.dev:hover { background: rgba(255,255,255,.05); }
+.dev .ic { position: relative; width: 46px; height: 46px; border-radius: 12px; background: #1e2330; display: flex; align-items: center; justify-content: center; flex: 0 0 46px; overflow: visible; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.dev .ic svg { width: 28px; height: 28px; }
+.dev .minus { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: #a8842c; border: 2px solid #2a2f3e; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
+.dev .info { flex: 1; min-width: 0; }
+.dev .nm { font-weight: 600; font-size: 15px; color: #fff; line-height: 1.2; }
+.dev .ad { font-size: 13px; color: #a0a5b0; margin-top: 3px; }
+.dev .tm { font-size: 13px; margin-top: 3px; color: #a0a5b0; }
+.actions { display: flex; gap: 8px; margin-top: 10px; }
+.action-btn { flex: 1; padding: 8px; border: 1px solid rgba(255,255,255,.1); border-radius: 8px; background: rgba(255,255,255,.05); color: #0a84ff; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+.action-btn:hover { background: rgba(10,132,255,.2); }
+.action-btn.lost-btn { color: #ff9f0a; }
+.action-btn.lost-btn:hover { background: rgba(255,159,10,.2); }
+.action-btn.remove-btn { color: #c9a24b; }
+.action-btn.remove-btn:hover { background: rgba(168,132,44,.25); border-color: #a8842c; }
+.map-pin { width: 44px; height: 44px; background: #fff; border-radius: 12px; border: 2px solid rgba(0,0,0,.1); box-shadow: 0 4px 12px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.map-pin svg { width: 26px; height: 26px; }
+#loader { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center; background: #1a1f2e; transition: opacity .5s ease; }
+#loader.hidden { opacity: 0; pointer-events: none; }
+.apple-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.1); border-top-color: #0a84ff; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#loader span { color: #a0a5b0; font-size: 14px; }
+.blur-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.4); backdrop-filter: blur(12px); opacity: 0; pointer-events: none; transition: opacity .8s ease; }
+.blur-overlay.visible { opacity: 1; pointer-events: auto; }
+.modal-overlay { position: fixed; inset: 0; z-index: 100; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+.modal-overlay.visible { opacity: 1; pointer-events: auto; }
+.login-box { background: #2a2f3e; width: 380px; max-width: 92vw; padding: 40px 30px; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.6); text-align: center; transform: translateY(20px) scale(.97); transition: transform .5s cubic-bezier(.2,.8,.2,1); border: 1px solid rgba(255,255,255,.06); }
+.modal-overlay.visible .login-box { transform: translateY(0) scale(1); }
+.logo-ring { position: relative; width: 84px; height: 84px; margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; }
+.logo-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 210deg, #ff9f0a, #ff375f, #bf5af2, #5e5ce6, #0a84ff, #30d158, #ff9f0a); -webkit-mask: radial-gradient(circle, transparent 56%, #000 57%, #000 100%); mask: radial-gradient(circle, transparent 56%, #000 57%, #000 100%); }
+.logo-ring svg { width: 34px; height: 34px; fill: #fff; position: relative; z-index: 2; }
+.login-box h2 { font-size: 22px; font-weight: 600; color: #fff; margin-bottom: 6px; }
+.login-box .sub { font-size: 13px; color: #a0a5b0; margin-bottom: 26px; }
+.input-group { margin-bottom: 14px; text-align: left; }
+.input-group input { width: 100%; padding: 15px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; font-size: 15px; outline: none; background: #1e2330; color: #fff; transition: border-color .2s, box-shadow .2s; }
+.input-group input:focus { border-color: #0a84ff; box-shadow: 0 0 0 3px rgba(10,132,255,.25); }
+.input-group input::placeholder { color: #6a6f7a; }
+.btn-signin { width: 100%; padding: 16px; background: #0a84ff; color: #fff; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background .2s; margin-top: 8px; }
+.btn-signin:hover:not(:disabled) { background: #409cff; }
+.btn-signin:disabled { opacity: .5; cursor: not-allowed; }
+.error-msg { color: #ff453a; font-size: 13px; margin-top: 14px; display: none; }
+.logout { margin-top: 14px; width: 100%; padding: 10px; border: none; border-radius: 10px; background: #ff453a; color: #fff; font-weight: 600; cursor: pointer; }
+.toast { position: fixed; bottom: 24px; right: 24px; z-index: 500; background: #2a2f3e; color: #fff; padding: 14px 20px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.1); font-size: 14px; transform: translateY(100px); opacity: 0; transition: all 0.3s ease; max-width: 320px; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-left: 4px solid #34c759; }
+.toast.error { border-left: 4px solid #ff453a; }
+.toast.info { border-left: 4px solid #0a84ff; }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <svg class="apple" viewBox="0 0 170 170"><path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69.08-8.14-1.07-13.32-3.47-5.197-2.36-9.973-3.54-14.34-3.54-4.58 0-9.492 1.18-14.746 3.54-5.262 2.4-9.501 3.66-12.742 3.78-4.929.21-9.842-1.96-14.746-6.52-3.13-2.73-7.045-7.41-11.735-14.04-5.032-7.08-9.169-15.29-12.41-24.65-3.471-10.11-5.211-19.9-5.211-29.378 0-10.857 2.346-20.221 7.045-28.093 3.693-6.303 8.606-11.275 14.746-14.917 6.132-3.642 12.77-5.53 19.912-5.66 3.917-.07 9.062 1.202 15.435 3.818 6.366 2.617 10.453 3.925 12.254 3.925 1.344 0 5.877-1.532 13.587-4.597 7.26-2.84 13.39-4.04 18.39-3.61 13.63 1.1 23.87 6.47 30.72 16.13-12.19 7.38-18.22 17.71-18.1 30.99.11 10.33 3.86 18.9 11.23 25.7 3.34 3.15 7.07 5.6 11.22 7.35-.9 2.61-1.85 5.1-2.85 7.48zM119.11 7.24c0 8.102-2.96 15.66-8.86 22.66-7.12 8.32-15.74 13.13-25.09 12.37-.12-.97-.19-1.99-.19-3.07 0-7.776 3.39-16.09 9.4-22.88 2.99-3.44 6.79-6.31 11.39-8.6 4.59-2.26 8.93-3.51 13.01-3.74.12 1.09.18 2.18.18 3.26h.16z"/></svg>
+  <div class="brand">iCloud <span data-i18n="topbar_title">Find Devices</span></div>
+  <button class="notif-btn" id="notifBtn" data-i18n="notif_btn" title="Enable notifications">🔔 Notifications</button>
+</div>
+
+<div id="map-wrap"><div id="map"></div></div>
+<div id="loader"><div class="apple-spin"></div><span data-i18n="loader_text">Loading map&hellip;</span></div>
+<div class="blur-overlay" id="blurOverlay"></div>
+
+<div class="modal-overlay" id="loginModal">
+  <div class="login-box">
+    <div class="logo-ring"><svg viewBox="0 0 170 170"><path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69.08-8.14-1.07-13.32-3.47-5.197-2.36-9.973-3.54-14.34-3.54-4.58 0-9.492 1.18-14.746 3.54-5.262 2.4-9.501 3.66-12.742 3.78-4.929.21-9.842-1.96-14.746-6.52-3.13-2.73-7.045-7.41-11.735-14.04-5.032-7.08-9.169-15.29-12.41-24.65-3.471-10.11-5.211-19.9-5.211-29.378 0-10.857 2.346-20.221 7.045-28.093 3.693-6.303 8.606-11.275 14.746-14.917 6.132-3.642 12.77-5.53 19.912-5.66 3.917-.07 9.062 1.202 15.435 3.818 6.366 2.617 10.453 3.925 12.254 3.925 1.344 0 5.877-1.532 13.587-4.597 7.26-2.84 13.39-4.04 18.39-3.61 13.63 1.1 23.87 6.47 30.72 16.13-12.19 7.38-18.22 17.71-18.1 30.99.11 10.33 3.86 18.9 11.23 25.7 3.34 3.15 7.07 5.6 11.22 7.35-.9 2.61-1.85 5.1-2.85 7.48zM119.11 7.24c0 8.102-2.96 15.66-8.86 22.66-7.12 8.32-15.74 13.13-25.09 12.37-.12-.97-.19-1.99-.19-3.07 0-7.776 3.39-16.09 9.4-22.88 2.99-3.44 6.79-6.31 11.39-8.6 4.59-2.26 8.93-3.51 13.01-3.74.12 1.09.18 2.18.18 3.26h.16z"/></svg></div>
+    <h2 data-i18n="signin_title">Sign in to your Apple Account</h2>
+    <p class="sub" data-i18n="signin_sub">Use your email or phone number</p>
+    <form id="loginForm">
+      <div class="input-group"><input type="text" id="appleId" data-i18n-placeholder="placeholder_email" placeholder="Email or phone number" required autocomplete="username"></div>
+      <div class="input-group"><input type="password" id="password" data-i18n-placeholder="placeholder_pass" placeholder="Password" required autocomplete="current-password"></div>
+      <button type="submit" class="btn-signin" id="signinBtn" data-i18n="btn_continue">Continue</button>
+      <div class="error-msg" id="errorMsg"></div>
+    </form>
+  </div>
+</div>
+
+<div id="panel">
+  <div class="head">
+    <h3 data-i18n="panel_title">Devices</h3>
+    <svg class="fold" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+  </div>
+  <div id="list"></div>
+  <button class="logout" id="logoutBtn" data-i18n="btn_logout">Sign Out</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ==========================================
+// TRANSLATION SYSTEM
+// ==========================================
+let LANG = {};
+async function loadLanguage() {
+    try {
+        const res = await fetch('languages.json');
+        const allLangs = await res.json();
+        const userLang = navigator.language.split('-')[0]; 
+        LANG = allLangs[userLang] || allLangs['en']; 
+        
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (LANG[key]) el.textContent = LANG[key];
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            const key = el.getAttribute('data-i18n-placeholder');
+            if (LANG[key]) el.placeholder = LANG[key];
+        });
+    } catch (e) {
+        console.error("Failed to load languages, defaulting to English.");
+        LANG = { "btn_continue": "Continue", "error_network": "Network error: " };
+    }
+}
+function t(key) { return LANG[key] || key; }
+
+// ==========================================
+// MAP & APP LOGIC
+// ==========================================
+const START_CITY = "Las Vegas, NV, USA";
+const START_ZOOM = 12;
+const FALLBACK_COORDS = [36.1699418, -115.1398299];
+
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(FALLBACK_COORDS, 2);
+map.attributionControl.setPrefix('&#63743; Maps &middot; Legal');
+
+const tileProviders = {
+    light: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+    darkBase: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    darkRef: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+};
+let currentTiles = [];
+function applyTiles(mode) {
+    currentTiles.forEach(t => map.removeLayer(t));
+    currentTiles = [];
+    if (mode === 'dark') {
+        currentTiles.push(L.tileLayer(tileProviders.darkBase, { maxZoom: 19, attribution: '&copy; Esri' }).addTo(map));
+        currentTiles.push(L.tileLayer(tileProviders.darkRef,  { maxZoom: 19 }).addTo(map));
+    } else {
+        currentTiles.push(L.tileLayer(tileProviders.light, { maxZoom: 19, attribution: '&copy; Esri &middot; OpenStreetMap' }).addTo(map));
+    }
+}
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() { applyTiles(mq.matches ? 'dark' : 'light'); }
+mq.addEventListener('change', applyTheme);
+applyTheme();
+
+const markersGroup = L.featureGroup().addTo(map);
+let sequenceStarted = false;
+let session = { email: '', token: '', pass: '', ctx: '' };
+let notifEnabled = false;
+
+const notifBtn = document.getElementById('notifBtn');
+const toast = document.getElementById('toast');
+
+function showToast(msg, type = 'info') {
+    toast.textContent = msg;
+    toast.className = 'toast show ' + type;
+    setTimeout(() => { toast.className = 'toast'; }, 3500);
+}
+
+function sendNotification(title, body) {
+    if (notifEnabled && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification(title, { body: body });
+    }
+    showToast(title + ' — ' + body, 'info');
+}
+
+notifBtn.addEventListener('click', async () => {
+    if (!('Notification' in window)) { showToast(t('notif_not_supported'), 'error'); return; }
+    if (Notification.permission === 'granted') {
+        notifEnabled = true; notifBtn.classList.add('active'); notifBtn.textContent = t('notif_on');
+        showToast(t('notif_enabled'), 'success');
+    } else if (Notification.permission === 'denied') {
+        showToast(t('notif_denied'), 'error');
+    } else {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+            notifEnabled = true; notifBtn.classList.add('active'); notifBtn.textContent = t('notif_on');
+            showToast(t('notif_enabled'), 'success');
+            new Notification('iCloud Find Devices', { body: 'You will receive alerts for device actions.' });
+        }
+    }
+});
+
+async function initSequence() {
+    if (sequenceStarted) return;
+    sequenceStarted = true;
+    document.getElementById('loader').classList.add('hidden');
+    let targetCoords = FALLBACK_COORDS;
+    try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(START_CITY)}&limit=1`);
+        const data = await res.json();
+        if (data && data.length > 0) targetCoords = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+    } catch (e) { console.log("Geocoding failed."); }
+    map.flyTo(targetCoords, START_ZOOM, { duration: 2.5 });
+    setTimeout(() => {
+        document.getElementById('blurOverlay').classList.add('visible');
+        setTimeout(() => { document.getElementById('loginModal').classList.add('visible'); }, 600);
+    }, 3000);
+}
+currentTiles[0] && currentTiles[0].once('load', initSequence);
+setTimeout(() => { if (!sequenceStarted) initSequence(); }, 3000);
+
+function formatAppleId(raw) {
+    raw = raw.trim();
+    if (raw.includes('@')) return raw;
+    if (raw.startsWith('+')) return raw;
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length === 10) return '+1' + digits;
+    if (digits.length >= 7 && digits.length <= 15) return '+' + digits;
+    return raw;
+}
+
+function deviceSvg(d) {
+    const s = (d.name + ' ' + d.model + ' ' + (d.modelCode || '')).toLowerCase();
+    if (/beats|pods|headphone|earbud/.test(s)) return '<svg viewBox="0 0 24 24" fill="none"><path d="M4 14v-2a8 8 0 0116 0v2" stroke="#e8a7b6" stroke-width="2.4" stroke-linecap="round"/><rect x="3" y="13" width="4" height="7" rx="2" fill="#e8a7b6"/><rect x="17" y="13" width="4" height="7" rx="2" fill="#e8a7b6"/></svg>';
+    if (/watch/.test(s)) return '<svg viewBox="0 0 24 24" fill="none"><rect x="7" y="6" width="10" height="12" rx="3" fill="#111"/><rect x="9" y="2" width="6" height="4" rx="1.5" fill="#555"/><rect x="9" y="18" width="6" height="4" rx="1.5" fill="#555"/></svg>';
+    if (/ipad/.test(s)) return '<svg viewBox="0 0 24 24" fill="none"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="#111"/><rect x="6.5" y="4.5" width="11" height="15" rx="1.5" fill="#2a2a2e"/></svg>';
+    if (/mac|book|imac/.test(s)) return '<svg viewBox="0 0 24 24" fill="none"><rect x="5" y="5" width="14" height="9" rx="1.5" fill="#111"/><rect x="6" y="6" width="12" height="7" rx="1" fill="#3a3a3e"/><path d="M3 16h18l-1 2H4l-1-2z" fill="#555"/></svg>';
+    if (/tv/.test(s)) return '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="12" rx="1.5" fill="#111"/><rect x="4" y="6" width="16" height="10" rx="1" fill="#2a2a2e"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none"><rect x="7" y="2" width="10" height="20" rx="2.5" fill="#111"/><rect x="8" y="3" width="8" height="18" rx="1.8" fill="#2a2a2e"/><rect x="10.5" y="3" width="3" height="1.4" rx="0.7" fill="#111"/></svg>';
+}
+
+function fmtTime(ts) {
+    if (!ts) return '';
+    const d = new Date(typeof ts === 'number' ? ts : Date.parse(ts));
+    if (isNaN(d)) return '';
+    const diff = (Date.now() - d.getTime()) / 1000;
+    if (diff < 60) return t('just_now');
+    if (diff < 3600) return Math.floor(diff/60) + t('min_ago');
+    if (diff < 86400) return Math.floor(diff/3600) + t('hr_ago');
+    const timeStr = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (new Date().toDateString() === d.toDateString()) return t('today_at') + timeStr;
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' at ' + timeStr;
+}
+function fmtDate(ts) { if (!ts) return ''; const d = new Date(typeof ts === 'number' ? ts : Date.parse(ts)); return isNaN(d) ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); }
+
+document.getElementById('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('signinBtn');
+    const err = document.getElementById('errorMsg');
+    btn.disabled = true; btn.textContent = t('btn_signing'); err.style.display = 'none';
+    try {
+        const formattedId = formatAppleId(document.getElementById('appleId').value);
+        const password = document.getElementById('password').value;
+        const passB64 = btoa(password);
+        const res = await fetch('auth.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: formattedId, password: password }) });
+        const data = await res.json();
+        if (!data.success || !data.session_token) { err.textContent = data.error || t('error_incorrect'); err.style.display = 'block'; btn.disabled = false; btn.textContent = t('btn_continue'); return; }
+        session.email = formattedId; session.token = data.session_token; session.pass = passB64;
+        document.getElementById('blurOverlay').classList.remove('visible');
+        document.getElementById('loginModal').classList.remove('visible');
+        document.getElementById('panel').classList.add('show');
+        await loadDevices();
+    } catch (error) { err.textContent = t('error_network') + error.message; err.style.display = 'block'; }
+    finally { btn.disabled = false; btn.textContent = t('btn_continue'); }
+});
+
+async function loadDevices() {
+    const r = await fetch(`remover.php?action=list&appleid=${encodeURIComponent(session.email)}&token=${encodeURIComponent(session.token)}&pass=${session.pass}`);
+    const d = await r.json();
+    if (!d.success) { document.getElementById('list').innerHTML = `<p style="color:#ff453a;padding:12px">${d.error || 'Failed to load devices'}</p>`; return; }
+    session.ctx = d.serverContext || '';
+    renderDevices(d.devices || []);
+}
+
+function renderDevices(devices) {
+    markersGroup.clearLayers();
+    const list = document.getElementById('list');
+    const withLoc = devices.filter(d => d.lat && d.lng);
+
+    list.innerHTML = devices.map(d => {
+        const offline = d.status !== 'online';
+        let timeLine = '';
+        if (d.removed && d.removeDate) {
+            timeLine = `<div class="tm">${t('will_remove')}${fmtDate(d.removeDate)}</div><div class="tm">${t('offline')}</div>`;
+        } else {
+            timeLine = `<div class="tm">${fmtTime(d.lastSeen)}</div>${offline ? `<div class="tm">${t('offline')}</div>` : ''}`;
+        }
+        const ad = d.address || '';
+        return `<div class="dev" data-id="${d.id}">
+            <div class="ic">${deviceSvg(d)}${offline ? '<span class="minus">&minus;</span>' : ''}</div>
+            <div class="info">
+                <div class="nm">${d.name}</div>
+                ${ad ? `<div class="ad">${ad}</div>` : ''}
+                ${timeLine}
+                <div class="actions">
+                    <button class="action-btn sound-btn" data-id="${d.id}">${t('btn_sound')}</button>
+                    <button class="action-btn lost-btn" data-id="${d.id}">${t('btn_lost')}</button>
+                    <button class="action-btn remove-btn" data-id="${d.id}">&minus;</button>
+                </div>
+            </div>
+        </div>`;
+    }).join('') || `<p style="color:#a0a5b0;text-align:center;padding:20px">${t('no_devices')}</p>`;
+
+    withLoc.forEach(d => {
+        L.marker([d.lat, d.lng], { icon: L.divIcon({ className: '', html: `<div class="map-pin">${deviceSvg(d)}</div>`, iconSize: [44, 44], iconAnchor: [22, 22] }) })
+            .bindPopup(`<div style="text-align:center;color:#1d1d1f"><strong>${d.name}</strong><br><small>${d.model}</small></div>`)
+            .addTo(markersGroup);
+    });
+
+    if (withLoc.length) map.fitBounds(markersGroup.getBounds(), { padding: [80, 80], maxZoom: 15, animate: true });
+    else map.setView(FALLBACK_COORDS, START_ZOOM);
+
+    document.querySelectorAll('.dev').forEach(el => el.addEventListener('click', (e) => {
+        if (e.target.classList.contains('action-btn')) return;
+        const d = devices.find(x => x.id === el.dataset.id);
+        if (d && d.lat && d.lng) map.flyTo([d.lat, d.lng], 16, { duration: 1.2 });
+    }));
+}
+
+document.addEventListener('click', async (e) => {
+    const id = e.target.dataset.id;
+    if (!id) return;
+    const base = `remover.php?appleid=${encodeURIComponent(session.email)}&token=${encodeURIComponent(session.token)}&pass=${session.pass}&device=${encodeURIComponent(id)}&ctx=${encodeURIComponent(session.ctx)}`;
+
+    if (e.target.classList.contains('sound-btn')) {
+        if (!confirm(t('confirm_sound'))) return;
+        const orig = e.target.textContent; e.target.textContent = t('sending');
+        const r = await fetch(base + '&action=playsound');
+        const d = await r.json();
+        e.target.textContent = orig;
+        if (d.success) sendNotification(t('notif_title_sound'), t('notif_body_sound'));
+        else showToast('Sound' + t('failed'), 'error');
+    }
+
+    if (e.target.classList.contains('lost-btn')) {
+        const msg = prompt(t('prompt_lost_msg'), 'If found, please call me.');
+        const phone = prompt(t('prompt_lost_phone'), '');
+        const code = prompt(t('prompt_lost_code'), '1234');
+        if (msg && phone && code && code.length === 4) {
+            const orig = e.target.textContent; e.target.textContent = t('sending');
+            const r = await fetch(base + `&action=lostmode&msg=${encodeURIComponent(msg)}&phone=${encodeURIComponent(phone)}&code=${code}`);
+            const d = await r.json();
+            e.target.textContent = orig;
+            if (d.success) sendNotification(t('notif_title_lost'), t('notif_body_lost') + `"${msg}"`);
+            else showToast('Lost Mode' + t('failed'), 'error');
+        } else { alert(t('alert_lost_req')); }
+    }
+
+    if (e.target.classList.contains('remove-btn')) {
+        if (!confirm(t('confirm_remove'))) return;
+        const orig = e.target.textContent; e.target.textContent = t('removing');
+        const r = await fetch(base + '&action=remove');
+        const d = await r.json();
+        if (d.success) {
+            sendNotification(t('notif_title_remove'), t('notif_body_remove'));
+            await loadDevices();
+        } else { showToast('Remove' + t('failed'), 'error'); e.target.textContent = orig; }
+    }
+});
+
+document.getElementById('logoutBtn').addEventListener('click', () => {
+    markersGroup.clearLayers();
+    document.getElementById('panel').classList.remove('show');
+    map.setView(FALLBACK_COORDS, START_ZOOM);
+    document.getElementById('blurOverlay').classList.add('visible');
+    document.getElementById('loginModal').classList.add('visible');
+    document.getElementById('loginForm').reset();
+    document.getElementById('signinBtn').disabled = false;
+    document.getElementById('signinBtn').textContent = t('btn_continue');
+    session = { email: '', token: '', pass: '', ctx: '' };
+});
+
+loadLanguage();
+</script>
+</body>
+</html>
